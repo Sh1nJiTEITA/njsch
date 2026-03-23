@@ -3,24 +3,14 @@
 // clang-format off
 
 #include <utility>
+#include <nlohmann/json.hpp>
 
 #include "validator.h"
+#include "traits.h"
 
 namespace nj::sch {
 
 namespace detail { 
-
-template <typename Validatable, typename Key>
-struct FieldExtractor {
-    static auto Extract(const Validatable& v, const Key& key) {
-        auto it = v.find(key);
-        using ValueType = std::remove_reference_t<decltype(*it)>;
-        if (it != v.end()) {
-            return static_cast<const ValueType*>(&*it);
-        }
-        return static_cast<const ValueType*>(nullptr);
-    }
-};
 
 template<typename Key, typename Validation, typename ...Extensions>
 struct Field : public Extensions... {
@@ -33,9 +23,10 @@ struct Field : public Extensions... {
     //! Stores validator for each type if type was set before
     const Validation validation;
 
-    constexpr Field(Key key, bool required, Validation validation, Extensions&&... exts) 
-        : Extensions{std::forward<Extensions>(exts)}...
-        , key { key }
+    template<typename InputKey, typename ...InputExtensions>
+    constexpr Field(InputKey&& key, bool required, Validation validation, InputExtensions&&... exts) 
+        : Extensions{std::forward<InputExtensions>(exts)}...
+        , key { std::forward<InputKey>(key) }
         , required{ required }
         , validation{ validation }
     {}
@@ -43,6 +34,11 @@ struct Field : public Extensions... {
     template<typename Validatable, typename ...Args>
     bool Validate(const Validatable& v, Args&&...args) const {
         return validation.Validate(v, std::forward<Args>(args)...);
+    }
+
+    template<typename Validatable, typename ...Args>
+    bool operator()(const Validatable& v, const Args& ...args) { 
+        return Validate(v, args...);
     }
 
     template<typename Validatable, typename ...Args>
@@ -65,7 +61,13 @@ constexpr auto Field(
     detail::ValidatorComposition<Nodes...> validation,
     Extensions&& ...exts 
 ) { 
-    return detail::Field(std::forward<Key>(key), required, std::move(validation), std::forward<Extensions>(exts)...);
+    using ValidationType = decltype(validation);
+    return detail::Field<Key, ValidationType, Extensions...>(
+        std::forward<Key>(key), 
+        required, 
+        std::move(validation), 
+        std::forward<Extensions>(exts)...
+    );
 }
 
 template<auto Tag, typename Key, typename ...Callable, typename ...Extensions> 
@@ -75,7 +77,12 @@ constexpr auto Field(
     detail::Validator<Tag, Callable...> validator,
     Extensions&& ...exts 
 ) { 
-    return Field(key, required, Validator(validator), std::forward<Extensions>(exts)...);
+    return Field(
+        std::forward<Key>(key), 
+        required, 
+        Validator(validator), 
+        std::forward<Extensions>(exts)...
+    );
 }
 
 
