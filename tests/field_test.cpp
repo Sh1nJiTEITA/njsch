@@ -37,7 +37,7 @@ TEST(FieldTest, InitializationAndExtensions) {
     auto f = Field(
         std::string_view("user_id"), 
         true, 
-        Validator<FieldTag::IntVal>([](const MockJsonPair& p) { return p.second.int_val > 0; }),
+        Validator<FieldTag::IntVal>([](const MockJsonPair& p) { return p.int_val > 0; }),
         DescriptionExt{"The unique identifier for the user"} // Pass our extension
     );
 
@@ -110,7 +110,7 @@ struct CustomUserRecord {
 // We specialize the FieldExtractor trait for our CustomUserRecord!
 namespace nj::sch::detail {
     template <typename Key>
-    struct FieldExtractor<CustomUserRecord, Key> {
+    struct FieldExtractorTrait<CustomUserRecord, Key> {
         static const int* Extract(const CustomUserRecord& record, const Key& key) {
             // Custom extraction logic: check flag and key name
             if (key == "user_id" && record.is_id_set) {

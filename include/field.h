@@ -44,7 +44,7 @@ struct Field : public Extensions... {
     template<typename Validatable, typename ...Args>
     bool ValidateIn(const Validatable& v, Args&&...args) const {
         // Delegate the finding logic completely to the Extractor trait!
-        if (auto found_ptr = detail::FieldExtractor<Validatable, Key>::Extract(v, key)) { 
+        if (auto found_ptr = detail::FieldExtractorTrait<Validatable, Key>::Extract(v, key)) { 
             return Validate(*found_ptr, std::forward<Args>(args)...);
         }
         return !required;
