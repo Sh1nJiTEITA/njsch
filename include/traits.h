@@ -31,30 +31,23 @@ inline constexpr bool IsPairLikeV = IsPairLike<T>::value;
 
 template<typename Iterator> 
 class IteratorValueExtractorTrait { 
-    using DereferencedType = std::remove_reference_t<decltype(*std::declval<Iterator>())>;
+    using DereferencedType = std::remove_reference_t<decltype(*std::declval<const Iterator&>())>;
 
 public:
     using ValueType = std::conditional_t<
         IsPairLikeV<DereferencedType>,
-        std::remove_reference_t<decltype(std::declval<Iterator>().second)>,
+        std::remove_reference_t<decltype(std::declval<const Iterator&>()->second)>,
         DereferencedType
     >;
 
-    static auto Extract(Iterator it, Iterator end) { 
-        
+    static const ValueType* Extract(Iterator it, Iterator end) { 
+        if (it == end) {
+            return nullptr;
+        }
         if constexpr (IsPairLikeV<DereferencedType>) { 
-            using ValueType = std::remove_reference_t<decltype(it->second)>;
-            if (it == end) {
-                return static_cast<const ValueType*>(nullptr);
-            }
             return static_cast<const ValueType*>(&(it->second));
         } else { 
-            using ValueType = DereferencedType;
-            if (it == end) {
-                return static_cast<const ValueType*>(nullptr);
-            }
             return static_cast<const ValueType*>(&(*it));
-            
         }
     
     }
@@ -62,11 +55,13 @@ public:
 
 template <typename Validatable, typename Key> 
 struct FieldExtractorTrait {
+    using IteratorType = decltype(std::declval<const Validatable&>().end());
+    using ValueExtractorType = IteratorValueExtractorTrait<IteratorType>;
+    using ValueType = typename ValueExtractorType::ValueType;
     static auto Extract(const Validatable& v, const Key& key) {
         auto it = v.find(key);
         auto end = v.end();
-        using IteratorType = decltype(it);
-        return IteratorValueExtractorTrait<IteratorType>::Extract(it, end);
+        return ValueExtractorType::Extract(it, end);
     }
 };
 

@@ -3,6 +3,7 @@
 // clang-format off
 #include <functional>
 #include <tuple>
+#include <type_traits>
 
 namespace nj::sch {
 
@@ -17,6 +18,11 @@ constexpr bool IsCallableValid(const T& callable) {
 }
 
 
+//! @class Validator Represents single unit for validating some value tagged 
+//! with Tag
+//! @details On this level no checks for same value inside validation value 
+//! is provided, so each func inside validate_chain can have any number of 
+//! input args, but must return bool -> this is the only condition on creation
 template <auto Tag, typename... Callable> 
 struct Validator {
     //! @brief Some compile time tag to capture it out of this struct from other
@@ -24,20 +30,24 @@ struct Validator {
     constexpr static auto tag = Tag;
 
     //! @brief Storing multiple validators for current tagged value
+    //! @details Each validator inside tuple will be hardcoded inside binary.
+    //! Will be used with checking if value is valid
     const std::tuple<Callable...> validate_chain;
-
-    // template <typename... InputCallable>
-    // constexpr Validator(InputCallable&&... callables)
-    //     : validate_chain{std::forward<InputCallable>(callables)...} {}
 
     //! @brief Invokes chained validation
     //! @param args Arguments to pass to callables
     //! @tparam Args Type args
     //! @return Validation status. True is ok, false otherwise
-    template <typename... Args> bool 
-    operator()(Args&&... args) const {
+    template <typename... Args>  
+    bool operator()(Args&&... args) const {
         return std::apply(
             [&](const auto&... validation_function) {
+                static_assert(
+                    (std::is_invocable_r_v<bool, 
+                                           std::remove_reference_t<decltype(validation_function)>, 
+                                           Args...> && ...), 
+                    "Some of validation functions does not return bool"
+                );
                 return ((!IsCallableValid(validation_function) || std::invoke(validation_function, args...)) && ...);
             },
             validate_chain
