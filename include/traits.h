@@ -7,36 +7,25 @@ namespace nj::sch {
 namespace detail {
 
 
-//! @brief Dummy pair condition
-template<typename T>
-struct IsPair : std::false_type {};
-
-//! @brief Current pair condition
-template<typename U, typename V>
-struct IsPair<std::pair<U, V>> : std::true_type {};
-
-//! @brief Function pair condition
-template<typename T> 
-inline constexpr bool IsPairV = IsPair<T>::value;
-
-
 template<typename T, typename = void>
 struct IsPairLike : std::false_type{};
 
+//! @brief Checks if some T has both first & second fields
 template<typename T>
 struct IsPairLike<T, std::void_t<decltype(std::declval<T>().first), 
-                                 decltype(std::declval<T>().second)>>: std::true_type{};
+                                 decltype(std::declval<T>().second)>> : std::true_type{};
+
 template<typename T> 
 inline constexpr bool IsPairLikeV = IsPairLike<T>::value;
 
 template<typename Iterator> 
 class IteratorValueExtractorTrait { 
-    using DereferencedType = std::remove_reference_t<decltype(*std::declval<const Iterator&>())>;
-
+    using RawDereferencedType = decltype( (*std::declval<Iterator>()) );
+    using DereferencedType = std::remove_reference_t<RawDereferencedType>;
 public:
     using ValueType = std::conditional_t<
         IsPairLikeV<DereferencedType>,
-        std::remove_reference_t<decltype(std::declval<const Iterator&>()->second)>,
+        std::remove_reference_t<decltype( (*std::declval<Iterator>()).second )>,
         DereferencedType
     >;
 
@@ -45,23 +34,20 @@ public:
             return nullptr;
         }
         if constexpr (IsPairLikeV<DereferencedType>) { 
-            return static_cast<const ValueType*>(&(it->second));
+            return &(it->second);
         } else { 
-            return static_cast<const ValueType*>(&(*it));
+            return &(*it);
         }
-    
     }
 };
 
 template <typename Validatable, typename Key> 
 struct FieldExtractorTrait {
-    using IteratorType = decltype(std::declval<const Validatable&>().end());
-    using ValueExtractorType = IteratorValueExtractorTrait<IteratorType>;
-    using ValueType = typename ValueExtractorType::ValueType;
     static auto Extract(const Validatable& v, const Key& key) {
         auto it = v.find(key);
         auto end = v.end();
-        return ValueExtractorType::Extract(it, end);
+        using IteratorType = decltype(it);
+        return IteratorValueExtractorTrait<IteratorType>::Extract(it, end);
     }
 };
 
