@@ -17,6 +17,7 @@ if (BUILD_TESTS)
     set(TEST_SOURCES 
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/validator_test.cpp"
         "${CMAKE_CURRENT_SOURCE_DIR}/tests/field_test.cpp"
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/scheme_test.cpp"
     )
     add_executable(tests ${TEST_SOURCES})
     target_link_libraries(tests PRIVATE nj::sch GTest::gtest_main)
